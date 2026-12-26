@@ -101,7 +101,7 @@ const Net = {
     const k = Game.kids.find(k => k.id === (m.t === 'left' ? m.id : m.from));
     if (m.t === 'pos' && k) Object.assign(k, { tx: m.x, tz: m.z, y: m.y || 0, yaw: m.yaw + Math.PI, mv: m.mv, duck: m.duck, lid: !!m.lid });
     if (m.t === 'pos' && m.from === o.mother && Game.mom) {
-      Object.assign(Game.mom, { tx: m.x, tz: m.z, yaw: m.yaw, pitch: m.pitch, mv: m.mv, ammo: m.ammo });
+      Object.assign(Game.mom, { tx: m.x, tz: m.z, y: m.y || 0, yaw: m.yaw, pitch: m.pitch, mv: m.mv, ammo: m.ammo });
       Object.assign(Game, { time: m.time, phase: m.phase });
       m.sl.forEach((a, i) => Object.assign(Game.slippers[i], { state: a[0], x: a[1], y: a[2], z: a[3], yaw: a[4], roll: a[5] }));
     }
@@ -126,8 +126,8 @@ const Net = {
     this.clock = 0;
     const p = Game.player, r = n => Math.round(n * 100) / 100;
     const m = { t: 'pos', x: r(p.x), z: r(p.z), yaw: r(p.yaw), pitch: r(p.pitch), mv: Game.moving ? 1 : 0 };
-    if (o.me >= 0) { const k = Game.kids[o.me]; Object.assign(m, { y: k.y, duck: k.duck, lid: k.lid ? 1 : 0 }); }
-    if (o.me < 0) Object.assign(m, { time: r(Game.time), ammo: Game.ammo, phase: Game.phase, sl: Game.slippers.map(s => [s.state, r(s.x), r(s.y), r(s.z), r(s.yaw), r(s.roll)]) });
+    if (o.me >= 0) { const k = Game.kids[o.me]; Object.assign(m, { y: r(k.y), duck: k.duck, lid: k.lid ? 1 : 0 }); }
+    if (o.me < 0) Object.assign(m, { y: r(Game.air), time: r(Game.time), ammo: Game.ammo, phase: Game.phase, sl: Game.slippers.map(s => [s.state, r(s.x), r(s.y), r(s.z), r(s.yaw), r(s.roll)]) });
     this.send(m);
   },
   // What the mother's page decides is told to the others.

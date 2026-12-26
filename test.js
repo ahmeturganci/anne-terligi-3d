@@ -74,6 +74,12 @@ for (let i = 0; i < LEVELS.length; i++) for (const miss of [0.03, 0.12]) {
   Game.tuck();
   for (let i = 0; i < 30; i++) Game.step(1 / 30);
   if (!Game.duck || Game.eyeY() > 0.75 || Game.kids[0].crouch < 0.9) fail('online: a child cannot duck');
+  // A jump goes up about half a metre and comes down again.
+  Game.tuck(); // stand up
+  let top = 0;
+  if (!Game.jump() || Game.jump()) fail('online: cannot jump once');
+  for (let i = 0; i < 40; i++) { Game.step(1 / 60); top = Math.max(top, Game.kids[0].y); }
+  if (top < 0.4 || top > 0.7 || Game.air !== 0 || Game.kids[0].y !== 0) fail(`online: bad jump (top ${top.toFixed(2)}, ends at ${Game.air})`);
   // Hiding places, the lid, and the safe seconds after a hit.
   const spot = SPOTS.find(s => s.id === 'küvet');
   Object.assign(Game.player, World.point(spot.cell));

@@ -118,7 +118,7 @@ function draw(dt) {
   Game.kids.forEach((k, i) => { if (kidModels[i]) poseKid(k, kidModels[i]); });
   if (mom) {
     const m = Game.mom, sw = m.mv ? Math.sin(clock * 11) * 0.7 : 0;
-    mom.root.position.set(m.x, 0, m.z);
+    mom.root.position.set(m.x, m.y, m.z);
     mom.root.rotation.y = m.yaw + Math.PI;
     mom.legs[0].rotation.x = sw; mom.legs[1].rotation.x = -sw;
     mom.arms[1].rotation.x = -sw;
@@ -241,7 +241,7 @@ Game.on = (what, d) => {
   if (what === 'start') setLevel();
   if (what === 'pickup') {
     play('found', null, 1.1); pop('burst small', 'ALDIM!', { x: d.x, y: 0.7, z: d.z }, 0.7);
-    if (!taught) { taught = true; note(touch ? 'Terlik elinde! Çocuğu görünce FIRLAT düğmesine bas.' : 'Terlik elinde! Çocuğu görünce tıkla ya da boşluk tuşuna bas.', 6); }
+    if (!taught) { taught = true; note(touch ? 'Terlik elinde! Çocuğu görünce FIRLAT düğmesine bas.' : 'Terlik elinde! Çocuğu görünce tıkla ya da F tuşuna bas.', 6); }
   }
   if (what === 'throw') { play('whoosh'); swing = 1; }
   if (what === 'lash') { play('whip'); swing = 1; }
@@ -259,7 +259,8 @@ Game.on = (what, d) => {
   if (what === 'giggle') { play('giggle', d, 0.9 + d.n * 0.12); pop('bubble hint', 'Hihihi!', null, 1.5, d); pings.push({ x: d.x, z: d.z, t: 1.6 }); }
   if (what === 'tick') play('tick');
   if (what === 'shield') play('tink');
-  if (what === 'nook') { play('boing'); note(`Saklandın: ${d.id}. Çıkmak için ${touch ? 'ÇIK düğmesine' : 'boşluğa'} bas.`, 4); }
+  if (what === 'jump') play('whoosh', null, 1.5);
+  if (what === 'nook') { play('boing'); note(`Saklandın: ${d.id}. Çıkmak için ${touch ? 'ÇIK düğmesine' : 'C tuşuna'} bas.`, 4); }
   if (what === 'seek') { play('found'); note(Game.weapon.whip ? 'Kırbaç sende! Kıkırdamaları dinle, çocuklara yaklaş.' : 'Terlikler tamam! Kıkırdamaları dinle, çocukları bul.', 5); }
   // Online the children hear the other tune: the mother's win is their loss.
   if (what === 'won') { play(Game.isKid() ? 'lose' : 'win'); setTimeout(() => result(true, d), 2200); }
@@ -281,13 +282,16 @@ const map = $('map').getContext('2d');
 let nearWas = null; // the hiding place the child was last told about
 function hud(dt) {
   $('hud').hidden = Game.phase === 'menu';
-  $('throw').hidden = locked() || (Game.phase !== 'seek' && Game.phase !== 'collect') || (Game.isMother() && !Game.ammo);
+  $('throw').hidden = locked() || (Game.phase !== 'seek' && Game.phase !== 'collect') || (Game.isMother() ? !Game.ammo : Game.kids[Game.online.me].hp <= 0);
   const kid = Game.isKid(), live = Game.phase === 'seek' || Game.phase === 'collect', near = kid && !Game.nook && !Game.duck && Game.nearNook();
   $('throw').textContent = kid ? 'KALKAN' : 'FIRLAT';
   $('throw').disabled = kid && Game.shieldWait > 0;
   $('tuck').hidden = !kid || !live || locked();
+  $('jump').hidden = !live || locked();
+  // A caught child watches the rest in grey.
+  canvas.style.filter = kid && Game.kids[Game.online.me].hp <= 0 && Game.phase !== 'menu' ? 'grayscale(1) brightness(0.85)' : '';
   $('tuck').textContent = Game.nook ? 'ÇIK' : Game.duck ? 'KALK' : near ? 'SAKLAN' : 'ÇÖMEL';
-  if (near && near !== nearWas) note(`Saklanma yeri: ${near.id}. ${touch ? 'SAKLAN düğmesine' : 'Boşluğa'} bas.`, 3);
+  if (near && near !== nearWas) note(`Saklanma yeri: ${near.id}. ${touch ? 'SAKLAN düğmesine' : 'C tuşuna'} bas.`, 3);
   nearWas = near || (Game.nook ? nearWas : null);
   $('cross').hidden = Game.isKid();
   if (Game.phase === 'menu') return;
@@ -298,10 +302,10 @@ function hud(dt) {
   const total = Game.slippers.length;
   if (Game.isKid()) {
     const me = Game.kids[Game.online.me];
-    $('goal').textContent = me.hp > 0 ? `Saklan! Canın: ${me.hp}` : 'Yakalandın!';
+    $('goal').textContent = me.hp > 0 ? `Saklan! Canın: ${me.hp}` : 'Yakalandın! Artık izliyorsun.';
     $('heat').hidden = me.hp <= 0;
     $('heat').className = 'tag ' + (Game.shield > 0 ? 'warm' : Game.shieldWait > 0 ? 'cold' : 'ammo');
-    $('heat').textContent = Game.shield > 0 ? `Kalkan açık: ${Math.ceil(Game.shield)}` : Game.shieldWait > 0 ? `Kalkan ${Math.ceil(Game.shieldWait)} sn sonra` : 'Kalkan hazır';
+    $('heat').textContent = Game.shield > 0 ? `Kalkan açık: ${Math.ceil(Game.shield)}` : Game.shieldWait > 0 ? `Kalkan ${Math.ceil(Game.shieldWait)} sn sonra` : touch ? 'Kalkan hazır' : 'Kalkan hazır: E';
   } else if (Game.phase === 'collect') {
     $('goal').textContent = Game.weapon.whip ? 'Kırbacı bul' : `Terlikleri topla: ${Game.slippers.filter(s => s.state !== 'lost').length} / ${total}`;
     let near = 99;
@@ -411,8 +415,9 @@ function look(dx, dy, k) {
 addEventListener('keydown', e => {
   if (e.code === 'Escape' || e.code === 'KeyP') { if (Game.paused) resume(); else pause(); return; }
   if ($('hud').hidden || Game.paused) return;
-  // A child: space or C ducks and hides, click or F raises the lid.
-  if (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyF' || e.code === 'KeyC') { if (!e.repeat) { if (Game.isKid() && (e.code === 'Space' || e.code === 'KeyC')) Game.tuck(); else attack(); } e.preventDefault(); }
+  // Space jumps. Mother: click, F or Enter throws. Child: C ducks or hides, E (or a click) raises the lid.
+  const kid = Game.isKid(), does = e.code === 'Space' ? () => Game.jump() : kid && e.code === 'KeyC' ? () => Game.tuck() : e.code === 'KeyF' || e.code === 'Enter' || (kid && e.code === 'KeyE') ? attack : null;
+  if (does) { if (!e.repeat) does(); e.preventDefault(); }
   if (e.code.startsWith('Arrow')) e.preventDefault();
   keys[e.code] = true;
 });
@@ -457,7 +462,7 @@ function readInput(dt) {
   i.x = on('KeyD') - on('KeyA') + stick.x;
   i.z = on('KeyS', 'ArrowDown') - on('KeyW', 'ArrowUp') + stick.y;
   i.run = !!on('ShiftLeft', 'ShiftRight') || Math.hypot(stick.x, stick.y) > 0.95;
-  look(on('ArrowRight', 'KeyE') - on('ArrowLeft', 'KeyQ'), 0, dt * 2.4);
+  look(on('ArrowRight') - on('ArrowLeft'), 0, dt * 2.4);
 }
 
 $('play').onclick = () => { startSound(); play('click'); openLevels(); };
@@ -470,6 +475,7 @@ $('again').onclick = () => begin(Game.level);
 $('next').onclick = () => begin(Game.level + 1);
 $('throw').addEventListener('pointerdown', e => { e.preventDefault(); attack(); });
 $('tuck').addEventListener('pointerdown', e => { e.preventDefault(); Game.tuck(); });
+$('jump').addEventListener('pointerdown', e => { e.preventDefault(); Game.jump(); });
 for (const b of document.querySelectorAll('.sound')) b.onclick = () => { setSound(!soundOn); play('click'); };
 
 // ------------------------------------------------------------------ online rooms
@@ -501,7 +507,7 @@ Net.say = (what, d) => {
     show(null);
     canvas.focus();
     nearWas = null;
-    note(Game.isKid() ? (touch ? 'Çocuksun: saklan! Sağdaki düğmeler: çömel ve kalkan.' : 'Çocuksun: saklan! Boşluk: çömel ya da saklan. Tık: kalkan.') : 'Annesin! Terlikleri topla, çocukları bul.', 8);
+    note(Game.isKid() ? (touch ? 'Çocuksun: saklan! Sağdaki düğmeler: çömel, kalkan, zıpla.' : 'Çocuksun: saklan! C: çömel ya da saklan. E: kalkan. Boşluk: zıpla.') : 'Annesin! Terlikleri topla, çocukları bul.', 8);
   }
 };
 $('online-button').onclick = () => { startSound(); play('click'); show('online'); };

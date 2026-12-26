@@ -39,7 +39,7 @@ const Game = {
 
   start(i) {
     const L = LEVELS[i];
-    Object.assign(this, { level: i, L, weapon: WEAPONS[L.weapon], phase: 'collect', paused: false, time: L.collect + L.seek, ammo: 0, wait: 0, lash: null, ended: 0, walked: 0, online: null, stun: 0, duck: false, mom: null, nook: null, shield: 0, shieldWait: 0 });
+    Object.assign(this, { level: i, L, weapon: WEAPONS[L.weapon], phase: 'collect', paused: false, time: L.collect + L.seek, ammo: 0, wait: 0, lash: null, ended: 0, walked: 0, online: null, stun: 0, duck: false, mom: null, nook: null, shield: 0, shieldWait: 0, air: 0, rise: 0 });
     this.player = { x: 9.5, z: 0, yaw: Math.PI / 2, pitch: 0 };
     this.input = { x: 0, z: 0, run: false };
     this.kids = L.kids.map((who, n) => {
@@ -55,9 +55,9 @@ const Game = {
   // The mother's page decides the slippers, the hits and the clock; the other pages are told (js/net.js).
   startOnline(o) {
     const L = ONLINE, mine = o.kids[o.me];
-    Object.assign(this, { level: -1, L, weapon: WEAPONS[L.weapon], phase: 'collect', paused: false, time: L.collect + L.seek, ammo: 0, wait: 0, lash: null, ended: 0, walked: 0, online: o, stun: 0, duck: false, nook: null, shield: 0, shieldWait: 0 });
+    Object.assign(this, { level: -1, L, weapon: WEAPONS[L.weapon], phase: 'collect', paused: false, time: L.collect + L.seek, ammo: 0, wait: 0, lash: null, ended: 0, walked: 0, online: o, stun: 0, duck: false, nook: null, shield: 0, shieldWait: 0, air: 0, rise: 0 });
     this.player = mine ? { x: mine.x, z: mine.z, yaw: 0, pitch: 0 } : { x: 9.5, z: 0, yaw: Math.PI / 2, pitch: 0 };
-    this.mom = mine ? { x: 9.5, z: 0, tx: 9.5, tz: 0, yaw: Math.PI / 2, mv: 0, ammo: 0 } : null;
+    this.mom = mine ? { x: 9.5, z: 0, y: 0, tx: 9.5, tz: 0, yaw: Math.PI / 2, mv: 0, ammo: 0 } : null;
     this.input = { x: 0, z: 0, run: false };
     this.kids = o.kids.map((k, n) => ({ ...k, tx: k.x, tz: k.z, y: 0, yaw: 0, hp: L.hp, mode: 'run', t: 0, path: [], spot: null, crouch: 0, duck: 0, mv: 0, safe: 0, stride: 0, giggle: 10 + n * 3, peek: 0, face: 'laugh', lid: false, n }));
     this.slippers = o.slippers.map(p => ({ ...p, y: 0.03, vx: 0, vy: 0, vz: 0, yaw: 0, roll: 0, state: 'lost' }));
@@ -86,7 +86,7 @@ const Game = {
     const { yaw, pitch } = this.player, c = Math.cos(pitch);
     return { x: -Math.sin(yaw) * c, y: Math.sin(pitch), z: -Math.cos(yaw) * c };
   },
-  eyeY() { const k = this.isKid() && this.kids[this.online.me]; return k ? k.y + 1.05 - 0.36 * k.crouch : EYE; },
+  eyeY() { const k = this.isKid() && this.kids[this.online.me]; return k ? k.y + 1.05 - 0.36 * k.crouch : EYE + this.air; },
   // Online every slipper is of its own kind; in a level they are all the level's weapon.
   kind(s) { return s && s.kind ? WEAPONS[s.kind] : this.weapon; },
   inHand() { return this.slippers.find(o => o.state === 'hand'); },
@@ -106,6 +106,8 @@ const Game = {
     this.stun = Math.max(0, this.stun - dt);
     this.shield = Math.max(0, this.shield - dt);
     this.shieldWait = Math.max(0, this.shieldWait - dt);
+    // A jump: straight up, about half a metre. A slipper aimed low goes under a jumping child.
+    if (this.air > 0 || this.rise > 0) { this.rise -= 13 * dt; this.air = Math.max(0, this.air + this.rise * dt); if (!this.air) this.rise = 0; }
     this.move(dt);
     if (this.isMother()) for (const s of this.slippers) this.slipper(s, dt);
     if (this.lash) this.whip(dt);
@@ -279,6 +281,12 @@ const Game = {
   },
 
   // ------------------------------------------------------------ children
+  jump() {
+    if (this.air > 0 || this.nook || this.stun > 0 || this.paused || (this.phase !== 'seek' && this.phase !== 'collect')) return false;
+    this.rise = 3.8; this.air = 0.001; this.duck = false;
+    this.on('jump');
+    return true;
+  },
   // A child ducks where it stands, or climbs into a hiding place within reach; again to come out.
   tuck() {
     if (!this.isKid() || this.stun > 0 || (this.phase !== 'seek' && this.phase !== 'collect')) return;
@@ -302,7 +310,7 @@ const Game = {
     k.safe = Math.max(0, k.safe - dt);
     if (this.online.me === k.n) {
       const p = this.player, s = this.nook;
-      Object.assign(k, { x: p.x, z: p.z, y: s ? s.y || 0 : 0, yaw: p.yaw + Math.PI, mv: this.moving ? 1 : 0, duck: s ? s.crouch : this.duck ? 1 : 0, lid: this.shield > 0 });
+      Object.assign(k, { x: p.x, z: p.z, y: s ? s.y || 0 : this.air, yaw: p.yaw + Math.PI, mv: this.moving ? 1 : 0, duck: s ? s.crouch : this.duck ? 1 : 0, lid: this.shield > 0 });
     } else { k.x += (k.tx - k.x) * Math.min(1, dt * 14); k.z += (k.tz - k.z) * Math.min(1, dt * 14); }
     k.crouch += (k.duck - k.crouch) * Math.min(1, dt * 9);
     if (k.mv) k.stride += dt * 24;

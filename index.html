@@ -50,6 +50,7 @@ input { font: inherit; color: var(--ink); border: 5px solid var(--ink); border-r
 #cross::after { content: ""; position: absolute; inset: 6px; border-radius: 50%; background: var(--red); }
 #note { position: absolute; left: 50%; top: 24%; transform: translateX(-50%); width: max-content; max-width: 84vw; text-align: center; font-size: clamp(18px, 3vw, 26px); }
 #throw { position: absolute; right: 26px; bottom: 34px; width: 104px; height: 104px; border-radius: 50%; padding: 0; font-size: 22px; pointer-events: auto; touch-action: none; }
+#jump { position: absolute; right: 142px; bottom: 34px; width: 88px; height: 88px; border-radius: 50%; padding: 0; font-size: 17px; pointer-events: auto; touch-action: none; }
 #tuck { position: absolute; right: 34px; bottom: 150px; width: 88px; height: 88px; border-radius: 50%; padding: 0; font-size: 17px; pointer-events: auto; touch-action: none; }
 #stick { position: absolute; width: 120px; height: 120px; margin: -60px; border: 5px solid var(--ink); border-radius: 50%; background: rgb(255 255 255 / .35); }
 #knob { position: absolute; inset: 27px; border: 5px solid var(--ink); border-radius: 50%; background: #fff; }
@@ -75,6 +76,7 @@ input { font: inherit; color: var(--ink); border: 5px solid var(--ink); border-r
   <div id="note" class="tag" role="status" hidden></div>
   <div id="stick" hidden><div id="knob"></div></div>
   <button id="tuck" class="blue">ÇÖMEL</button>
+  <button id="jump" class="green">ZIPLA</button>
   <button id="throw">FIRLAT</button>
 </div>
 <div id="menu" class="layer" hidden>
@@ -82,7 +84,7 @@ input { font: inherit; color: var(--ink); border: 5px solid var(--ink); border-r
     <h1>Anne Terliği 3D</h1>
     <p>Çocuklar eve saklandı. Önce terlikleri topla, sonra onları bul ve fırlat!</p>
     <div class="row"><button id="play">OYNA</button><button id="online-button" class="blue">ONLINE</button></div>
-    <p id="keys">Yürü: WASD. Bak: fare. Koş: Shift. Terlik elindeyken fırlat: tık veya boşluk.</p>
+    <p id="keys">Yürü: WASD. Bak: fare. Koş: Shift. Zıpla: boşluk. Terlik elindeyken fırlat: tık veya F.</p>
     <button class="sound purple"></button>
   </div>
   <img src="art/mother.svg" alt="Elinde terlikle kızgın anne">
