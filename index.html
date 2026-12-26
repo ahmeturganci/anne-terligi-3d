@@ -31,6 +31,7 @@ h1 { font-size: clamp(46px, 10vmin, 104px); } h2 { font-size: clamp(30px, 6vmin,
 #online, #lobby { background: var(--purple); align-content: safe center; }
 input { font: inherit; color: var(--ink); border: 5px solid var(--ink); border-radius: 16px; min-height: 52px; width: 8em; padding: 0 10px; text-align: center; user-select: text; -webkit-user-select: text; }
 #code { text-transform: uppercase; width: 5.5em; } #people { margin: 0; padding-left: 1.4em; text-align: left; } button:disabled { background: #8d8d9b; cursor: default; }
+small.version { font-size: 14px; opacity: .85; }
 #online-button { font-size: clamp(22px, 4.5vmin, 34px); }
 #cards { display: grid; grid-template-columns: repeat(3, minmax(0, 240px)); gap: 12px; }
 .card { display: grid; justify-items: center; background: var(--blue); padding: 8px; line-height: 1.15; }
@@ -86,6 +87,7 @@ input { font: inherit; color: var(--ink); border: 5px solid var(--ink); border-r
     <div class="row"><button id="play">OYNA</button><button id="online-button" class="blue">ONLINE</button></div>
     <p id="keys">Yürü: WASD. Bak: fare. Koş: Shift. Zıpla: boşluk. Terlik elindeyken fırlat: tık veya F.</p>
     <button class="sound purple"></button>
+    <small class="version"></small>
   </div>
   <img src="art/mother.svg" alt="Elinde terlikle kızgın anne">
 </div>
@@ -104,6 +106,7 @@ input { font: inherit; color: var(--ink); border: 5px solid var(--ink); border-r
     <button id="copy" class="purple">Bağlantıyı kopyala</button>
     <ol id="people"></ol>
     <div id="lobby-msg" role="status"></div>
+    <small class="version"></small>
     <button id="go" class="green">BAŞLAT</button>
   </div>
   <button id="leave">Odadan çık</button></div>
@@ -112,10 +115,11 @@ input { font: inherit; color: var(--ink); border: 5px solid var(--ink); border-r
 <div id="wait" class="layer"><h1>Anne Terliği 3D</h1><div id="wait-text" role="status">Ev hazırlanıyor</div></div>
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.18.1/dist/mqtt.min.js"></script>
-<script src="js/world.js"></script>
-<script src="js/models.js"></script>
-<script src="js/game.js"></script>
-<script src="js/net.js"></script>
-<script src="js/main.js"></script>
+<script>
+// One number for the whole game. Raise it with every change that is published: it makes browsers fetch the
+// scripts again instead of mixing old and new files, and it keeps pages of different versions out of one room.
+const VERSION = 9;
+for (const f of ['world', 'models', 'game', 'net', 'main']) document.write(`<script src="js/${f}.js?v=${VERSION}"><\/script>`);
+</script>
 </body>
 </html>

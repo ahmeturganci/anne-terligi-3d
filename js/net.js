@@ -4,7 +4,7 @@
 // players and starts the game. Everything else goes from each page to all the others.
 // shortcut: a public broker anybody can listen to and nobody guarantees; run our own socket server if the game grows.
 const Net = {
-  URL: 'wss://broker.hivemq.com:8884/mqtt', TOPIC: 'anne-terligi-3d/v1/', MAX: 5, LOOKS: ['kerem', 'elif', 'can', 'deniz'],
+  URL: 'wss://broker.hivemq.com:8884/mqtt', TOPIC: 'anne-terligi-3d/r/', MAX: 5, LOOKS: ['kerem', 'elif', 'can', 'deniz'],
   room: null, host: false, hostId: null, me: null, name: '', players: [], link: null, playing: false, clock: 0, knock: 0,
   say: () => {}, // say(what, data): the page listens to lobby, start, closed
 
@@ -22,8 +22,8 @@ const Net = {
       clearInterval(this.knock);
       const hello = () => {
         if (this.link !== link || this.players.some(p => p.id === me)) return clearInterval(this.knock);
-        if (tries++ >= 4) return this.fail('Böyle bir oda yok. Kodu kontrol et.');
-        this.send({ t: 'hello', name });
+        if (tries++ >= 4) return this.fail('Böyle bir oda yok. Kodu kontrol et; oda sahibi de sayfayı yenilemiş olsun.');
+        this.send({ t: 'hello', name, v: VERSION });
       };
       this.knock = setInterval(hello, 1500);
       hello();
@@ -50,7 +50,8 @@ const Net = {
   asHost(m) {
     if (m.t === 'hello') {
       if (!this.players.some(p => p.id === m.from)) {
-        const why = this.playing ? 'Oyun başladı. Bitince yeniden dene.' : this.players.length >= this.MAX ? 'Oda dolu.' : '';
+        // A page that was not reloaded after an update would play by other rules.
+        const why = m.v !== VERSION ? (m.v > VERSION ? 'Oda sahibinin sürümü eski. Oda sahibi sayfayı yenileyip yeni oda kursun.' : 'Oyun güncellendi. Sayfayı yenileyip yeniden dene.') : this.playing ? 'Oyun başladı. Bitince yeniden dene.' : this.players.length >= this.MAX ? 'Oda dolu.' : '';
         if (why) return this.send({ t: 'no', to: m.from, why });
         this.players.push({ id: m.from, name: String(m.name || 'Oyuncu').slice(0, 12) });
       }

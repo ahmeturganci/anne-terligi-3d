@@ -521,6 +521,7 @@ $('copy').onclick = async () => {
   try { await navigator.clipboard.writeText(link); $('lobby-msg').textContent = 'Bağlantı kopyalandı.'; } catch { $('lobby-msg').textContent = link; }
 };
 addEventListener('pagehide', () => Net.close()); // tell the room at once instead of leaving it to the broker
+for (const el of document.querySelectorAll('.version')) el.textContent = 'sürüm ' + VERSION;
 $('name').value = store.get('name', '');
 const invited = (new URLSearchParams(location.search).get('oda') || '').toUpperCase().slice(0, 4);
 $('code').value = invited;
