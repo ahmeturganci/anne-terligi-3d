@@ -13,7 +13,7 @@ Kontroller: WASD yürü, fare bak, Shift koş. Anne: tık ya da boşluk ile fır
 
 Derleme adımı yok: düz HTML ve JavaScript, çizim için [Three.js](https://threejs.org).
 
-Online oyun için ayrı bir sunucu yok. Odayı kuran sayfa mesajları diğerlerine aktarır; sayfalar birbirine WebRTC ile doğrudan bağlanır. Yalnızca ilk tanışma [PeerJS](https://peerjs.com)'in herkese açık ücretsiz servisinden geçer. WebRTC'yi engelleyen ağlarda online oyun bağlanamayabilir.
+Online oyun için kendi sunucumuz yok. Bir odadaki sayfalar, herkese açık ücretsiz bir mesaj sunucusunun (HiveMQ, web socket üzerinden MQTT) tek bir konusu üzerinden konuşur; [MQTT.js](https://github.com/mqttjs/MQTT.js) kullanılır. Odayı kuran sayfa oyuncu listesini tutar ve oyunu başlatır. Bu sunucu herkese açıktır: oda kodunu bilen herkes mesajları görebilir, o yüzden yalnızca takma ad kullanın.
 
 ```
 js/world.js   evin planı, eşyalar, yürünebilir alan

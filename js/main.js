@@ -459,7 +459,7 @@ const LETTERS = 'ABCDEFGHJKLMNPRSTUVYZ';
 function enter(host) {
   startSound(); play('click');
   const name = $('name').value.trim().slice(0, 12) || 'Oyuncu', code = host ? Array.from({ length: 4 }, () => pick(LETTERS)).join('') : $('code').value.trim().toUpperCase();
-  if (!window.Peer) { $('net-msg').textContent = 'Online oyun için gereken dosya yüklenemedi.'; return; }
+  if (!window.mqtt) { $('net-msg').textContent = 'Online oyun için gereken dosya yüklenemedi.'; return; }
   if (!host && code.length !== 4) { $('net-msg').textContent = 'Oda kodu 4 harftir.'; return; }
   store.set('name', name);
   $('net-msg').textContent = 'Bağlanıyor…';
@@ -495,6 +495,7 @@ $('copy').onclick = async () => {
   const link = `${location.origin}${location.pathname}?oda=${Net.room}`;
   try { await navigator.clipboard.writeText(link); $('lobby-msg').textContent = 'Bağlantı kopyalandı.'; } catch { $('lobby-msg').textContent = link; }
 };
+addEventListener('pagehide', () => Net.close()); // tell the room at once instead of leaving it to the broker
 $('name').value = store.get('name', '');
 const invited = (new URLSearchParams(location.search).get('oda') || '').toUpperCase().slice(0, 4);
 $('code').value = invited;

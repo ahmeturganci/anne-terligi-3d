@@ -1,59 +1,62 @@
 'use strict';
-// Online rooms without a server of our own. The page that opens a room is its host and passes every message on.
-// PeerJS's free public broker only introduces the pages to each other; after that they talk directly (WebRTC).
-// shortcut: needs the public PeerJS broker and fails on networks that block WebRTC; move to a socket server if that hurts.
+// Online rooms without a server of our own: every page in a room talks through one topic of a free public
+// message broker (MQTT over a web socket). The page that opens the room is its host: it keeps the list of
+// players and starts the game. Everything else goes from each page to all the others.
+// shortcut: a public broker anybody can listen to and nobody guarantees; run our own socket server if the game grows.
 const Net = {
-  PREFIX: 'anne-terligi-3d-', MAX: 5, LOOKS: ['kerem', 'elif', 'can', 'deniz'],
-  room: null, host: false, me: null, players: [], peer: null, up: null, links: new Map(), playing: false, clock: 0,
-  say: () => {}, // say(what, data): the page listens to lobby, start, end, closed
+  URL: 'wss://broker.hivemq.com:8884/mqtt', TOPIC: 'anne-terligi-3d/v1/', MAX: 5, LOOKS: ['kerem', 'elif', 'can', 'deniz'],
+  room: null, host: false, hostId: null, me: null, name: '', players: [], link: null, playing: false, clock: 0, knock: 0,
+  say: () => {}, // say(what, data): the page listens to lobby, start, closed
 
   open(code, name, host) {
     this.close();
-    Object.assign(this, { room: code, host, players: [], playing: false });
-    const peer = this.peer = new Peer(host ? this.PREFIX + code : undefined);
-    peer.on('open', id => {
-      this.me = id;
-      if (host) { this.players = [{ id, name }]; this.say('lobby'); return; }
-      const c = this.up = peer.connect(this.PREFIX + code, { reliable: true, serialization: 'json' });
-      c.on('open', () => c.send({ t: 'hello', name }));
-      c.on('data', m => this.got(m));
-      c.on('close', () => this.fail('Oda kapandı.'));
+    const me = Math.random().toString(36).slice(2, 10), topic = this.TOPIC + code;
+    Object.assign(this, { room: code, host, me, name, hostId: host ? me : null, players: [], playing: false });
+    // If a page vanishes, the broker says goodbye for it.
+    const link = this.link = mqtt.connect(this.URL, { clientId: 'at3d-' + me, keepalive: 10, connectTimeout: 8000, reconnectPeriod: 2000, will: { topic, payload: JSON.stringify({ t: 'bye', from: me }) } });
+    let tries = 0;
+    link.on('connect', () => link.subscribe(topic, err => {
+      if (err || this.link !== link) return;
+      if (host) { if (!this.players.length) this.players = [{ id: me, name }]; this.lobby(); return; }
+      // Knock until the host answers with a list that has me on it.
+      clearInterval(this.knock);
+      const hello = () => {
+        if (this.link !== link || this.players.some(p => p.id === me)) return clearInterval(this.knock);
+        if (tries++ >= 4) return this.fail('Böyle bir oda yok. Kodu kontrol et.');
+        this.send({ t: 'hello', name });
+      };
+      this.knock = setInterval(hello, 1500);
+      hello();
+    }));
+    link.on('message', (_, data) => {
+      let m;
+      try { m = JSON.parse(data); } catch { return; }
+      if (this.link === link && m && typeof m.t === 'string' && m.from !== me) this.got(m);
     });
-    peer.on('connection', c => {
-      c.on('data', m => this.fromGuest(c, m));
-      c.on('close', () => this.gone(c));
-    });
-    peer.on('error', e => this.fail(e.type === 'unavailable-id' ? 'Bu oda kodu dolu. Yeniden dene.' : e.type === 'peer-unavailable' ? 'Böyle bir oda yok. Kodu kontrol et.' : `Bağlantı kurulamadı (${e.type}).`));
+    link.on('error', () => { if (!link.connected) this.failFor(link, 'Bağlantı kurulamadı. İnternetini kontrol et.'); });
+    link.on('offline', () => { if (!this.players.length) this.failFor(link, 'Bağlantı kurulamadı. İnternetini kontrol et.'); });
   },
   close() {
-    const p = this.peer;
-    Object.assign(this, { peer: null, up: null, room: null, me: null, players: [], playing: false });
-    this.links.clear();
-    if (p) p.destroy();
+    const l = this.link;
+    clearInterval(this.knock);
+    if (l && l.connected) l.publish(this.TOPIC + this.room, JSON.stringify({ t: 'bye', from: this.me }));
+    Object.assign(this, { link: null, room: null, me: null, hostId: null, players: [], playing: false });
+    if (l) l.end();
   },
-  fail(why) { if (!this.peer) return; this.close(); this.say('closed', why); },
+  fail(why) { if (!this.link) return; this.close(); this.say('closed', why); },
+  failFor(link, why) { if (this.link === link) this.fail(why); },
 
   // ------------------------------------------------------------ the host's side
-  fromGuest(c, m) {
-    if (!m || typeof m.t !== 'string') return;
+  asHost(m) {
     if (m.t === 'hello') {
-      const why = this.playing ? 'Oyun başladı. Bitince yeniden dene.' : this.players.length >= this.MAX ? 'Oda dolu.' : '';
-      if (why) { c.send({ t: 'no', why }); return; }
-      this.links.set(c.peer, c);
-      this.players.push({ id: c.peer, name: String(m.name || 'Oyuncu').slice(0, 12) });
+      if (!this.players.some(p => p.id === m.from)) {
+        const why = this.playing ? 'Oyun başladı. Bitince yeniden dene.' : this.players.length >= this.MAX ? 'Oda dolu.' : '';
+        if (why) return this.send({ t: 'no', to: m.from, why });
+        this.players.push({ id: m.from, name: String(m.name || 'Oyuncu').slice(0, 12) });
+      }
       this.lobby();
-      return;
     }
-    if (!this.links.has(c.peer) || ['lobby', 'start', 'no', 'left'].includes(m.t)) return; // only the host says these
-    m.from = c.peer;
-    for (const [id, l] of this.links) if (id !== c.peer) l.send(m);
-    this.got(m);
-  },
-  gone(c) {
-    if (!this.links.delete(c.peer)) return;
-    this.players = this.players.filter(p => p.id !== c.peer);
-    this.lobby();
-    if (this.playing) this.send({ t: 'left', id: c.peer }, true);
+    if (m.t === 'bye' && this.players.some(p => p.id === m.from)) { this.players = this.players.filter(p => p.id !== m.from); this.lobby(); }
   },
   lobby() { this.send({ t: 'lobby', players: this.players }, true); },
   // A random player is the mother; the others get a child each and a corner of the house to start in.
@@ -66,14 +69,27 @@ const Net = {
 
   // ------------------------------------------------------------ everybody
   send(m, self) {
-    if (!this.peer) return;
+    if (!this.link) return;
     m.from = this.me;
-    if (this.host) for (const l of this.links.values()) l.send(m); else if (this.up && this.up.open) this.up.send(m);
+    if (this.link.connected) this.link.publish(this.TOPIC + this.room, JSON.stringify(m));
     if (self) this.got(m);
   },
   got(m) {
-    if (m.t === 'no') return this.fail(m.why);
-    if (m.t === 'lobby') { this.players = m.players; return this.say('lobby'); }
+    if (this.host) this.asHost(m);
+    if (m.t === 'hello') return;
+    // Only the host may say these. A guest learns who the host is from the first list it is on.
+    if (['lobby', 'start', 'no'].includes(m.t)) {
+      if (this.hostId ? m.from !== this.hostId : m.t !== 'lobby' && m.t !== 'no') return;
+      if (m.t === 'no') return m.to === this.me ? this.fail(m.why) : undefined;
+      if (m.t === 'lobby') {
+        if (!this.hostId) { if (!m.players.some(p => p.id === this.me)) return; this.hostId = m.from; }
+        this.players = m.players;
+        return this.say('lobby');
+      }
+    }
+    if (m.t === 'bye' && m.from === this.hostId) return this.fail('Oda sahibi çıktı, oda kapandı.');
+    if (m.t === 'bye') m = { t: 'left', id: m.from, from: this.hostId };
+
     if (m.t === 'start') {
       this.playing = true;
       Game.startOnline({ me: m.kids.findIndex(k => k.id === this.me), mother: m.mother, kids: m.kids, slippers: m.slippers });
@@ -105,7 +121,7 @@ const Net = {
   // Twelve times a second: where I am. The mother also says where the slippers are and how much time is left.
   tick(dt) {
     const o = Game.online;
-    if (!o || !this.peer || (Game.phase !== 'collect' && Game.phase !== 'seek') || (this.clock += dt) < 0.08) return;
+    if (!o || !this.link || (Game.phase !== 'collect' && Game.phase !== 'seek') || (this.clock += dt) < 0.08) return;
     this.clock = 0;
     const p = Game.player, r = n => Math.round(n * 100) / 100;
     const m = { t: 'pos', x: r(p.x), z: r(p.z), yaw: r(p.yaw), pitch: r(p.pitch), mv: Game.moving ? 1 : 0, duck: Game.duck ? 1 : 0 };
