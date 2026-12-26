@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Anne Terliği 3D</title>
+<meta name="claude:search" content="First-person 3D cartoon game in Turkish, drawn with Three.js in thick outlines and flat bright colours. The player is a mother who collects slippers around a seven-room house, then hunts for giggling children in their hiding places and throws the slippers at them. Six levels, the last one in the dark with a whip. Hide and seek; keyboard and mouse or touch.">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<style>
+@font-face { font-family: Baloo; src: url(fonts/baloo2.ttf); font-weight: 400 800; }
+:root { color-scheme: light; --ink: #1b1720; --red: #e8362f; --blue: #1f9be8; --yellow: #ffd52e; --purple: #7b2fb5; --green: #22a45a; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--blue); color: #fff; font: 700 18px/1.35 Baloo, "Arial Rounded MT Bold", system-ui, sans-serif; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
+button { font: inherit; font-weight: 800; color: #fff; cursor: pointer; border: 5px solid var(--ink); border-bottom-width: 10px; border-radius: 20px; background: var(--red); min-height: 52px; padding: 4px 22px; text-shadow: 0 2px 0 var(--ink); touch-action: manipulation; }
+button:active { border-bottom-width: 5px; margin-top: 5px; }
+button:focus-visible { outline: 4px solid #fff; outline-offset: 2px; }
+button.blue { background: var(--blue); } button.purple { background: var(--purple); } button.green { background: var(--green); }
+h1, h2 { margin: 0; line-height: 1; font-weight: 800; color: var(--yellow); paint-order: stroke fill; -webkit-text-stroke: 10px var(--ink); }
+h1 { font-size: clamp(46px, 10vmin, 104px); } h2 { font-size: clamp(30px, 6vmin, 52px); }
+.layer { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 16px; padding: 14px; text-align: center; overflow: auto; }
+.shade { background: rgb(27 23 32 / .62); }
+.panel { display: grid; justify-items: center; gap: 14px; padding: 24px 30px; border: 6px solid var(--ink); border-radius: 34px; background: var(--blue); max-width: min(560px, 94vw); }
+.row { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
+#menu { grid-template-columns: minmax(0, 1fr) auto; align-content: center; justify-content: stretch; gap: 0 20px; background: linear-gradient(90deg, rgb(31 155 232 / .88), rgb(31 155 232 / .1)); }
+#menu > div { display: grid; gap: 14px; justify-items: center; }
+#menu p, #menu li { margin: 0; text-shadow: 0 2px 0 var(--ink); max-width: 34ch; }
+#menu img { height: min(88vh, 620px); max-width: 38vw; object-fit: contain; }
+#play { font-size: clamp(28px, 6vmin, 46px); padding: 6px 54px; }
+#levels { background: var(--green); align-content: safe center; }
+#online, #lobby { background: var(--purple); align-content: safe center; }
+input { font: inherit; color: var(--ink); border: 5px solid var(--ink); border-radius: 16px; min-height: 52px; width: 8em; padding: 0 10px; text-align: center; user-select: text; -webkit-user-select: text; }
+#code { text-transform: uppercase; width: 5.5em; } #people { margin: 0; padding-left: 1.4em; text-align: left; } button:disabled { background: #8d8d9b; cursor: default; }
+#online-button { font-size: clamp(22px, 4.5vmin, 34px); }
+#cards { display: grid; grid-template-columns: repeat(3, minmax(0, 240px)); gap: 12px; }
+.card { display: grid; justify-items: center; background: var(--blue); padding: 8px; line-height: 1.15; }
+.card img { height: clamp(48px, 13vh, 96px); transform: rotate(16deg); } .card:disabled { background: #8d8d9b; cursor: default; } .card:disabled img { filter: brightness(0) opacity(.45); }
+.stars { color: var(--yellow); letter-spacing: 3px; font-size: 24px; paint-order: stroke fill; -webkit-text-stroke: 5px var(--ink); text-shadow: none; } .card:disabled .stars { font-size: 16px; letter-spacing: 0; line-height: 32px; color: #fff; }
+#result-stars { font-size: 60px; line-height: 1; } #result-pic { height: min(30vh, 210px); }
+.tag { border: 5px solid var(--ink); border-radius: 18px; padding: 0 16px; background: var(--purple); text-shadow: 0 2px 0 var(--ink); }
+#hud { position: fixed; inset: 0; pointer-events: none; }
+#top { position: absolute; top: 12px; left: 12px; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; max-width: calc(100% - 200px); font-size: clamp(16px, 2.6vw, 22px); }
+#time { background: var(--red); min-width: 84px; text-align: center; font-variant-numeric: tabular-nums; } #time.late { animation: beat .5s infinite alternate; }
+@keyframes beat { to { transform: scale(1.12); } }
+#heat.hot { background: #e0572e; } #heat.warm { background: #d99a00; } #heat.cold, #heat.ammo { background: var(--blue); }
+#corner { position: absolute; top: 12px; right: 12px; display: grid; justify-items: end; gap: 8px; pointer-events: auto; }
+#map { width: 160px; height: 108px; border: 5px solid var(--ink); border-radius: 14px; background: #fff; display: block; }
+#pause-button { min-height: 44px; font-size: 16px; padding: 0 16px; }
+#cross { position: absolute; left: 50%; top: 50%; width: 26px; height: 26px; margin: -13px; border: 4px solid #fff; border-radius: 50%; box-shadow: 0 0 0 3px var(--ink), inset 0 0 0 3px var(--ink); }
+#cross::after { content: ""; position: absolute; inset: 6px; border-radius: 50%; background: var(--red); }
+#note { position: absolute; left: 50%; top: 24%; transform: translateX(-50%); width: max-content; max-width: 84vw; text-align: center; font-size: clamp(18px, 3vw, 26px); }
+#throw { position: absolute; right: 26px; bottom: 34px; width: 104px; height: 104px; border-radius: 50%; padding: 0; font-size: 22px; pointer-events: auto; touch-action: none; }
+#stick { position: absolute; width: 120px; height: 120px; margin: -60px; border: 5px solid var(--ink); border-radius: 50%; background: rgb(255 255 255 / .35); }
+#knob { position: absolute; inset: 27px; border: 5px solid var(--ink); border-radius: 50%; background: #fff; }
+#words { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+#words > div { position: absolute; left: 0; top: 0; white-space: nowrap; }
+.bubble { background: #fff; color: var(--ink); border: 4px solid var(--ink); border-radius: 18px; padding: 2px 14px; }
+.hint { background: var(--yellow); }
+.burst { display: grid; place-items: center; width: 210px; height: 162px; background: url(art/burst.svg) center / contain no-repeat; font-size: 38px; paint-order: stroke fill; -webkit-text-stroke: 8px var(--ink); }
+.burst.blue { background-image: url(art/burst_blue.svg); } .burst.small { width: 140px; height: 108px; font-size: 24px; }
+#wait { background: var(--blue); }
+@media (max-width: 700px) { #cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } #menu img { display: none; } #menu { grid-template-columns: minmax(0, 1fr); } #map { width: 120px; height: 81px; } #top { max-width: calc(100% - 156px); } }
+@media (max-height: 430px) { .layer { gap: 8px; } .panel { gap: 8px; padding: 12px 24px; } #result-pic { display: none; } #menu > div { gap: 8px; } button { min-height: 44px; } #map { width: 120px; height: 81px; } }
+@media (prefers-reduced-motion: reduce) { #time.late { animation: none; } }
+</style>
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="Oyun görüntüsü"></canvas>
+<div id="words"></div>
+<div id="hud" hidden>
+  <div id="top"><div class="tag" id="time"></div><div class="tag" id="goal"></div><div class="tag" id="heat"></div></div>
+  <div id="corner"><canvas id="map" width="160" height="108" aria-label="Ev planı"></canvas><button id="pause-button" class="blue">Mola</button></div>
+  <div id="cross"></div>
+  <div id="note" class="tag" role="status" hidden></div>
+  <div id="stick" hidden><div id="knob"></div></div>
+  <button id="throw">FIRLAT</button>
+</div>
+<div id="menu" class="layer" hidden>
+  <div>
+    <h1>Anne Terliği 3D</h1>
+    <p>Çocuklar eve saklandı. Önce terlikleri topla, sonra onları bul ve fırlat!</p>
+    <div class="row"><button id="play">OYNA</button><button id="online-button" class="blue">ONLINE</button></div>
+    <p id="keys">Yürü: WASD. Bak: fare. Koş: Shift. Terlik elindeyken fırlat: tık veya boşluk.</p>
+    <button class="sound purple"></button>
+  </div>
+  <img src="art/mother.svg" alt="Elinde terlikle kızgın anne">
+</div>
+<div id="levels" class="layer" hidden><h2>Bugün ne yaptılar?</h2><div id="cards"></div><button id="back">Geri</button></div>
+<div id="online" class="layer" hidden><h2>Online oyun</h2>
+  <div class="panel">
+    <label>Adın <input id="name" maxlength="12" autocomplete="off"></label>
+    <button id="make" class="green">Oda kur</button>
+    <div class="row"><input id="code" maxlength="4" placeholder="KOD" autocapitalize="characters" autocomplete="off" aria-label="Oda kodu"><button id="join">Odaya gir</button></div>
+    <div id="net-msg" role="status"></div>
+  </div>
+  <button id="online-back">Geri</button></div>
+<div id="lobby" class="layer" hidden><h2>Oda: <span id="room"></span></h2>
+  <div class="panel">
+    <div>Bu kodu ya da bağlantıyı arkadaşlarına gönder. Anne rastgele seçilir, diğer herkes saklanan çocuk olur.</div>
+    <button id="copy" class="purple">Bağlantıyı kopyala</button>
+    <ol id="people"></ol>
+    <div id="lobby-msg" role="status"></div>
+    <button id="go" class="green">BAŞLAT</button>
+  </div>
+  <button id="leave">Odadan çık</button></div>
+<div id="pause" class="layer shade" hidden><div class="panel"><h2>Mola</h2><button id="resume" class="green">Devam</button><button id="to-levels">Seviyeler</button><button class="sound purple"></button></div></div>
+<div id="result" class="layer shade" hidden><div class="panel"><img id="result-pic" alt=""><h2 id="result-title"></h2><div id="result-stars" class="stars"></div><div id="result-text"></div><div class="row"><button id="to-levels-2" class="purple">Seviyeler</button><button id="again" class="green">Tekrar</button><button id="next">Devam</button></div></div></div>
+<div id="wait" class="layer"><h1>Anne Terliği 3D</h1><div id="wait-text" role="status">Ev hazırlanıyor</div></div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
+<script src="js/world.js"></script>
+<script src="js/models.js"></script>
+<script src="js/game.js"></script>
+<script src="js/net.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

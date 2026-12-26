@@ -1,0 +1,28 @@
+# Anne Terliği 3D
+
+Tarayıcıda oynanan 3D saklambaç. Anne evde terlikleri toplar, saklanan çocukları bulur ve terliği fırlatır.
+
+**Oyna:** https://ahmeturganci.github.io/anne-terligi-3d/
+
+- **Tek kişilik:** altı seviye, çocukları bilgisayar oynar.
+- **Online:** bir kişi oda kurar ve dört harfli kodu ya da bağlantıyı gönderir (en çok 5 kişi). Oyun başlayınca anne rastgele seçilir, diğer herkes saklanan bir çocuk olur.
+
+Kontroller: WASD yürü, fare bak, Shift koş. Anne: tık ya da boşluk ile fırlat. Çocuk: tık ya da boşluk ile çömel. Telefonda ekrandaki düğmeler.
+
+## Nasıl çalışır
+
+Derleme adımı yok: düz HTML ve JavaScript, çizim için [Three.js](https://threejs.org).
+
+Online oyun için ayrı bir sunucu yok. Odayı kuran sayfa mesajları diğerlerine aktarır; sayfalar birbirine WebRTC ile doğrudan bağlanır. Yalnızca ilk tanışma [PeerJS](https://peerjs.com)'in herkese açık ücretsiz servisinden geçer. WebRTC'yi engelleyen ağlarda online oyun bağlanamayabilir.
+
+```
+js/world.js   evin planı, eşyalar, yürünebilir alan
+js/models.js  çizilen her şey
+js/game.js    kurallar
+js/net.js     online odalar
+js/main.js    sayfa: çizim, ses, kontroller, menüler
+```
+
+Yerelde çalıştırmak: `python3 -m http.server` ve `http://localhost:8000`. Kural testi: `node test.js`.
+
+Yazı tipi Baloo 2, SIL Open Font License ile (`fonts/OFL.txt`).
