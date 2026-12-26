@@ -7,7 +7,9 @@ Tarayıcıda oynanan 3D saklambaç. Anne evde terlikleri toplar, saklanan çocuk
 - **Tek kişilik:** altı seviye, çocukları bilgisayar oynar.
 - **Online:** bir kişi oda kurar ve dört harfli kodu ya da bağlantıyı gönderir (en çok 5 kişi). Oyun başlayınca anne rastgele seçilir, diğer herkes saklanan bir çocuk olur.
 
-Kontroller: WASD yürü, fare bak, Shift koş. Anne: tık ya da boşluk ile fırlat. Çocuk: tık ya da boşluk ile çömel. Telefonda ekrandaki düğmeler.
+Kontroller: WASD yürü, fare bak, Shift koş. Anne: tık ya da boşluk ile fırlat. Çocuk: boşluk ile çömel ya da yakındaki saklanma yerine gir, tık ile birkaç saniyelik kalkanı kaldır. Telefonda ekrandaki düğmeler.
+
+Online oyunda beş ayrı terlik vardır (ev terliği, parmak arası, ponponlu, banyo terliği, takunya) ve her biri farklı uçar. Vurulan çocuk birkaç saniye vurulamaz ve hızlı koşar.
 
 ## Nasıl çalışır
 

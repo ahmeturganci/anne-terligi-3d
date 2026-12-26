@@ -58,8 +58,8 @@ function setLevel() {
   if (Game.mom) { mom = makeMother(); mom.slipper = makeWeapon(Game.L.weapon); mom.hold.add(mom.slipper); scene.add(mom.root); }
   if (held) hand.hold.remove(held);
   kidModels = Game.kids.map(k => { const m = makeKid(k.who); scene.add(m.root); return m; });
-  slipperModels = Game.slippers.map(() => {
-    const g = new THREE.Group(), w = makeWeapon(Game.L.weapon);
+  slipperModels = Game.slippers.map(s => {
+    const g = new THREE.Group(), w = makeWeapon(s.kind || Game.L.weapon);
     const glow = new THREE.Mesh(new THREE.RingGeometry(0.24, 0.31, 28), new THREE.MeshBasicMaterial({ color: 0xffd52e, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false }));
     glow.rotation.x = -Math.PI / 2;
     g.add(w, glow);
@@ -67,9 +67,7 @@ function setLevel() {
     scene.add(g);
     return g;
   });
-  held = makeWeapon(Game.L.weapon);
-  held.scale.setScalar(0.6);
-  hand.hold.add(held);
+  held = null;
   const night = !!Game.L.night;
   sky.intensity = night ? 0.42 : 1.9;
   sky.color.set(night ? 0x8fa0ff : 0xffffff);
@@ -92,6 +90,13 @@ function draw(dt) {
     hand.root.position.x = 0.17 + Math.cos(Game.walked * 2.1) * 0.006;
   }
   hand.root.visible = (Game.phase === 'collect' || Game.phase === 'seek') && Game.isMother();
+  // The hand shows the slipper that will be thrown next.
+  const next = Game.inHand(), id = next ? next.kind || Game.L.weapon : null;
+  if (id && (!held || held.userData.id !== id)) {
+    if (held) hand.hold.remove(held);
+    held = makeWeapon(id); held.userData.id = id; held.scale.setScalar(0.6);
+    hand.hold.add(held);
+  }
   if (held) held.visible = Game.ammo > 0 && !(Game.lash && Game.weapon.whip);
   swing = Math.max(0, swing - dt * 4);
   const a = Math.sin(swing * Math.PI);
@@ -136,7 +141,7 @@ function draw(dt) {
 }
 
 function poseKid(k, m) {
-  m.root.visible = !k.gone && !(Game.online && Game.online.me === k.n); // my own child is not drawn: I look out of its eyes
+  m.root.visible = !k.gone && !(Game.online && Game.online.me === k.n) && !(k.safe > 0 && k.mode !== 'dizzy' && Math.sin(clock * 30) > 0.2); // blinks while it cannot be hit // my own child is not drawn: I look out of its eyes
   m.root.position.set(k.x, 0, k.z);
   m.root.rotation.y = k.yaw;
   m.rig.position.y = k.y;
@@ -253,6 +258,8 @@ Game.on = (what, d) => {
   if (what === 'say') { pop('bubble', d.text, null, 1.4, d.k); if (Game.phase !== 'collect') play('giggle', d.k); }
   if (what === 'giggle') { play('giggle', d, 0.9 + d.n * 0.12); pop('bubble hint', 'Hihihi!', null, 1.5, d); pings.push({ x: d.x, z: d.z, t: 1.6 }); }
   if (what === 'tick') play('tick');
+  if (what === 'shield') play('tink');
+  if (what === 'nook') { play('boing'); note(`Saklandın: ${d.id}. Çıkmak için ${touch ? 'ÇIK düğmesine' : 'boşluğa'} bas.`, 4); }
   if (what === 'seek') { play('found'); note(Game.weapon.whip ? 'Kırbaç sende! Kıkırdamaları dinle, çocuklara yaklaş.' : 'Terlikler tamam! Kıkırdamaları dinle, çocukları bul.', 5); }
   // Online the children hear the other tune: the mother's win is their loss.
   if (what === 'won') { play(Game.isKid() ? 'lose' : 'win'); setTimeout(() => result(true, d), 2200); }
@@ -271,10 +278,17 @@ function attack() {
 
 // ------------------------------------------------------------------ head-up display
 const map = $('map').getContext('2d');
+let nearWas = null; // the hiding place the child was last told about
 function hud(dt) {
   $('hud').hidden = Game.phase === 'menu';
   $('throw').hidden = locked() || (Game.phase !== 'seek' && Game.phase !== 'collect') || (Game.isMother() && !Game.ammo);
-  $('throw').textContent = Game.isMother() ? 'FIRLAT' : Game.duck ? 'KALK' : 'ÇÖMEL';
+  const kid = Game.isKid(), live = Game.phase === 'seek' || Game.phase === 'collect', near = kid && !Game.nook && !Game.duck && Game.nearNook();
+  $('throw').textContent = kid ? 'KALKAN' : 'FIRLAT';
+  $('throw').disabled = kid && Game.shieldWait > 0;
+  $('tuck').hidden = !kid || !live || locked();
+  $('tuck').textContent = Game.nook ? 'ÇIK' : Game.duck ? 'KALK' : near ? 'SAKLAN' : 'ÇÖMEL';
+  if (near && near !== nearWas) note(`Saklanma yeri: ${near.id}. ${touch ? 'SAKLAN düğmesine' : 'Boşluğa'} bas.`, 3);
+  nearWas = near || (Game.nook ? nearWas : null);
   $('cross').hidden = Game.isKid();
   if (Game.phase === 'menu') return;
   noteT -= dt;
@@ -285,7 +299,9 @@ function hud(dt) {
   if (Game.isKid()) {
     const me = Game.kids[Game.online.me];
     $('goal').textContent = me.hp > 0 ? `Saklan! Canın: ${me.hp}` : 'Yakalandın!';
-    $('heat').hidden = true;
+    $('heat').hidden = me.hp <= 0;
+    $('heat').className = 'tag ' + (Game.shield > 0 ? 'warm' : Game.shieldWait > 0 ? 'cold' : 'ammo');
+    $('heat').textContent = Game.shield > 0 ? `Kalkan açık: ${Math.ceil(Game.shield)}` : Game.shieldWait > 0 ? `Kalkan ${Math.ceil(Game.shieldWait)} sn sonra` : 'Kalkan hazır';
   } else if (Game.phase === 'collect') {
     $('goal').textContent = Game.weapon.whip ? 'Kırbacı bul' : `Terlikleri topla: ${Game.slippers.filter(s => s.state !== 'lost').length} / ${total}`;
     let near = 99;
@@ -297,7 +313,7 @@ function hud(dt) {
     $('goal').textContent = left ? `Çocukları bul: ${left} kaldı` : 'Hepsi yakalandı!';
     $('heat').hidden = !!Game.weapon.whip || Game.phase !== 'seek';
     $('heat').className = 'tag ' + (Game.ammo ? 'ammo' : 'hot');
-    $('heat').textContent = Game.ammo ? `Terlik: ${Game.ammo}` : 'Terliği yerden al!';
+    $('heat').textContent = Game.ammo ? `${Game.online ? Game.kind(Game.inHand()).name : 'Terlik'}: ${Game.ammo}` : 'Terliği yerden al!';
   }
   // Plan of the house: rooms, the mother, dropped slippers, and a ring where someone giggled.
   const S = 7, X = x => (x + 11.4) * S, Z = z => (z + 7.7) * S;
@@ -395,7 +411,8 @@ function look(dx, dy, k) {
 addEventListener('keydown', e => {
   if (e.code === 'Escape' || e.code === 'KeyP') { if (Game.paused) resume(); else pause(); return; }
   if ($('hud').hidden || Game.paused) return;
-  if (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyF') { if (!e.repeat) attack(); e.preventDefault(); }
+  // A child: space or C ducks and hides, click or F raises the lid.
+  if (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyF' || e.code === 'KeyC') { if (!e.repeat) { if (Game.isKid() && (e.code === 'Space' || e.code === 'KeyC')) Game.tuck(); else attack(); } e.preventDefault(); }
   if (e.code.startsWith('Arrow')) e.preventDefault();
   keys[e.code] = true;
 });
@@ -452,6 +469,7 @@ $('to-levels-2').onclick = () => { if (Game.online) toLobby(); else openLevels()
 $('again').onclick = () => begin(Game.level);
 $('next').onclick = () => begin(Game.level + 1);
 $('throw').addEventListener('pointerdown', e => { e.preventDefault(); attack(); });
+$('tuck').addEventListener('pointerdown', e => { e.preventDefault(); Game.tuck(); });
 for (const b of document.querySelectorAll('.sound')) b.onclick = () => { setSound(!soundOn); play('click'); };
 
 // ------------------------------------------------------------------ online rooms
@@ -482,7 +500,8 @@ Net.say = (what, d) => {
     taught = false;
     show(null);
     canvas.focus();
-    note(Game.isKid() ? `Çocuksun: saklan! ${touch ? 'ÇÖMEL düğmesi' : 'Boşluk'} ile çömel.` : 'Annesin! Terlikleri topla, çocukları bul.', 8);
+    nearWas = null;
+    note(Game.isKid() ? (touch ? 'Çocuksun: saklan! Sağdaki düğmeler: çömel ve kalkan.' : 'Çocuksun: saklan! Boşluk: çömel ya da saklan. Tık: kalkan.') : 'Annesin! Terlikleri topla, çocukları bul.', 8);
   }
 };
 $('online-button').onclick = () => { startSound(); play('click'); show('online'); };

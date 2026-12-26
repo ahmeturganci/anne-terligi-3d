@@ -64,7 +64,8 @@ const Net = {
     if (!this.host || this.players.length < 2) return;
     const mother = pick(this.players).id, spots = SPOTS.slice().sort(() => Math.random() - 0.5);
     const kids = this.players.filter(p => p.id !== mother).map((p, n) => ({ ...p, who: this.LOOKS[n], ...World.point(spots[n].cell) }));
-    this.send({ t: 'start', mother, kids, slippers: Game.scatter(ONLINE.slippers) }, true);
+    const kinds = ONLINE.kinds.slice().sort(() => Math.random() - 0.5);
+    this.send({ t: 'start', mother, kids, slippers: Game.scatter(ONLINE.slippers).map((p, i) => ({ ...p, kind: kinds[i % kinds.length] })) }, true);
   },
 
   // ------------------------------------------------------------ everybody
@@ -98,7 +99,7 @@ const Net = {
     const o = Game.online, live = Game.phase === 'collect' || Game.phase === 'seek';
     if (!o || !live) return;
     const k = Game.kids.find(k => k.id === (m.t === 'left' ? m.id : m.from));
-    if (m.t === 'pos' && k) Object.assign(k, { tx: m.x, tz: m.z, yaw: m.yaw + Math.PI, mv: m.mv, duck: m.duck });
+    if (m.t === 'pos' && k) Object.assign(k, { tx: m.x, tz: m.z, y: m.y || 0, yaw: m.yaw + Math.PI, mv: m.mv, duck: m.duck, lid: !!m.lid });
     if (m.t === 'pos' && m.from === o.mother && Game.mom) {
       Object.assign(Game.mom, { tx: m.x, tz: m.z, yaw: m.yaw, pitch: m.pitch, mv: m.mv, ammo: m.ammo });
       Object.assign(Game, { time: m.time, phase: m.phase });
@@ -106,8 +107,8 @@ const Net = {
     }
     if (m.t === 'hit' && m.from === o.mother) {
       const h = Game.kids[m.n];
-      Object.assign(h, { hp: m.hp, mode: 'dizzy', t: 1.5, face: 'dizzy' });
-      if (m.n === o.me) Game.stun = 1.5;
+      Object.assign(h, { hp: m.hp, mode: 'dizzy', t: 1, face: 'dizzy', safe: 1 + ONLINE.safe });
+      if (m.n === o.me) { Game.stun = 1; Game.shield = 0; Game.leaveNook(); } // knocked out of the hiding place, free to run
       Game.on('hit', h);
     }
     if (m.t === 'left' && k) { k.hp = 0; k.mode = 'good'; k.gone = true; if (Game.isMother() && Game.kids.every(q => q.hp <= 0)) Game.end(true); }
@@ -124,7 +125,8 @@ const Net = {
     if (!o || !this.link || (Game.phase !== 'collect' && Game.phase !== 'seek') || (this.clock += dt) < 0.08) return;
     this.clock = 0;
     const p = Game.player, r = n => Math.round(n * 100) / 100;
-    const m = { t: 'pos', x: r(p.x), z: r(p.z), yaw: r(p.yaw), pitch: r(p.pitch), mv: Game.moving ? 1 : 0, duck: Game.duck ? 1 : 0 };
+    const m = { t: 'pos', x: r(p.x), z: r(p.z), yaw: r(p.yaw), pitch: r(p.pitch), mv: Game.moving ? 1 : 0 };
+    if (o.me >= 0) { const k = Game.kids[o.me]; Object.assign(m, { y: k.y, duck: k.duck, lid: k.lid ? 1 : 0 }); }
     if (o.me < 0) Object.assign(m, { time: r(Game.time), ammo: Game.ammo, phase: Game.phase, sl: Game.slippers.map(s => [s.state, r(s.x), r(s.y), r(s.z), r(s.yaw), r(s.roll)]) });
     this.send(m);
   },

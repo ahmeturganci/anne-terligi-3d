@@ -62,7 +62,7 @@ for (let i = 0; i < LEVELS.length; i++) for (const miss of [0.03, 0.12]) {
   Game.startOnline({ me: -1, mother: 'm', kids: [{ id: 'k', name: 'K', who: 'kerem', x: 6, z: 0 }], slippers: [{ x: 9.5, z: 0 }] });
   const k = Game.kids[0];
   for (let n = 0; n < 2; n++) {
-    for (let i = 0; i < 90 && k.mode === 'dizzy'; i++) Game.step(1 / 30);
+    for (let i = 0; i < 300 && (k.mode === 'dizzy' || k.safe > 0); i++) Game.step(1 / 30);
     Game.slippers[0].state = 'hand'; Game.ammo = 1; Game.wait = 0;
     Object.assign(Game.player, { x: 9.5, z: 0, yaw: Math.PI / 2, pitch: -0.12 });
     Game.attack();
@@ -71,9 +71,29 @@ for (let i = 0; i < LEVELS.length; i++) for (const miss of [0.03, 0.12]) {
   }
   if (Game.phase !== 'won' || !said.includes('hit')) fail('online: catching the last child did not end the game');
   Game.startOnline({ me: 0, mother: 'm', kids: [{ id: 'k', name: 'K', who: 'kerem', x: 6, z: 0 }], slippers: [{ x: 9.5, z: 0 }] });
-  Game.attack();
+  Game.tuck();
   for (let i = 0; i < 30; i++) Game.step(1 / 30);
   if (!Game.duck || Game.eyeY() > 0.75 || Game.kids[0].crouch < 0.9) fail('online: a child cannot duck');
+  // Hiding places, the lid, and the safe seconds after a hit.
+  const spot = SPOTS.find(s => s.id === 'küvet');
+  Object.assign(Game.player, World.point(spot.cell));
+  Game.duck = false; Game.tuck(); Game.step(1 / 30);
+  if (Game.nook !== spot || Game.kids[0].y !== spot.y || Game.kids[0].x !== spot.x) fail('online: a child cannot get into the bathtub');
+  Game.tuck(); Game.step(1 / 30);
+  if (Game.nook || !World.free[World.nearestFree(Game.player.x, Game.player.z)]) fail('online: a child cannot get out of the bathtub');
+  if (!Game.attack() || Game.attack() || !Game.kids[0].lid && (Game.step(1 / 30), !Game.kids[0].lid)) fail('online: the lid does not come up once');
+  const throwAt = (lid, safe) => {
+    Game.startOnline({ me: -1, mother: 'm', kids: [{ id: 'k', name: 'K', who: 'kerem', x: 6, z: 0 }], slippers: [{ x: 9.5, z: 0, kind: 'takunya' }] });
+    Object.assign(Game.kids[0], { lid, safe });
+    Game.slippers[0].state = 'hand'; Game.ammo = 1;
+    Object.assign(Game.player, { x: 9.5, z: 0, yaw: Math.PI / 2, pitch: -0.12 });
+    Game.attack();
+    for (let i = 0; i < 40; i++) { Game.kids[0].lid = lid; Game.step(1 / 30); }
+    return Game.kids[0].hp;
+  };
+  if (throwAt(false, 0) !== 1) fail('online: a takunya does not hit');
+  if (throwAt(true, 0) !== 2) fail('online: the lid does not stop a slipper');
+  if (throwAt(false, 3) !== 2) fail('online: a child can be hit again right after a hit');
   Game.on = () => {};
 }
 console.log(bad ? 'FAILED' : 'OK');
